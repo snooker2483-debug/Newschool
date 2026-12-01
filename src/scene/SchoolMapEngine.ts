@@ -40,18 +40,18 @@ const _camDir = new THREE.Vector3();
 const _skyDay = new THREE.Color(0x8fd3f4);
 const _skySunrise = new THREE.Color(0xfba979);
 const _skySunset = new THREE.Color(0xe87b6b);
-const _skyNight = new THREE.Color(0x0d1b36);
+const _skyNight = new THREE.Color(0x060d1e);
 const _skyColor = new THREE.Color();
 
 const _sunDay = new THREE.Color(0xfff4d6);
 const _sunWarm = new THREE.Color(0xff9a52);
-const _sunNight = new THREE.Color(0x6e8fd6);
+const _sunNight = new THREE.Color(0x5b7ab8);
 const _sunColor = new THREE.Color();
 
 const _hemiSkyDay = new THREE.Color(0xbce8ff);
-const _hemiSkyNight = new THREE.Color(0x1f3566);
+const _hemiSkyNight = new THREE.Color(0x101c38);
 const _hemiGroundDay = new THREE.Color(0x6eb84e);
-const _hemiGroundNight = new THREE.Color(0x0f1a29);
+const _hemiGroundNight = new THREE.Color(0x04070e);
 
 export class SchoolMapEngine {
   private container: HTMLElement;
@@ -64,8 +64,10 @@ export class SchoolMapEngine {
   private isSoftwareGl: boolean;
 
   private sunLight: THREE.DirectionalLight;
+  private rimLight: THREE.DirectionalLight;
   private hemiLight: THREE.HemisphereLight;
   private nightLights: THREE.PointLight[] = [];
+  private streetLights: THREE.PointLight[] = [];
   private starMaterial: THREE.PointsMaterial;
   private moonMesh: THREE.Mesh;
   private sunOrbMesh: THREE.Mesh;
@@ -85,6 +87,8 @@ export class SchoolMapEngine {
 
   private currentHour = 10.5;
   private targetHour = 10.5;
+  private buildingLightsEnabled = true;
+  private buildingLightBlend = 1.0;
   private frameId = 0;
   private disposed = false;
   private clock = new THREE.Clock();
@@ -178,9 +182,9 @@ export class SchoolMapEngine {
     this.scene.add(this.sunLight);
 
     // Subtle cool rim fill from opposite horizon
-    const rimLight = new THREE.DirectionalLight(0xa5d8ff, 0.32);
-    rimLight.position.set(-60, 35, -60);
-    this.scene.add(rimLight);
+    this.rimLight = new THREE.DirectionalLight(0xa5d8ff, 0.32);
+    this.rimLight.position.set(-60, 35, -60);
+    this.scene.add(this.rimLight);
 
     // Celestial stars & sun/moon orbs
     const { starMat, moon, sunOrb } = this.buildSkyBodies();
@@ -806,20 +810,35 @@ export class SchoolMapEngine {
       this.scene.add(group);
     });
 
-    // Selective PointLights for real warm night pools on buildings & ground
+    // Selective PointLights for real warm night pools across campus buildings
     const lightSpots: [number, number, number][] = [
-      [-21, 5.5, 32], // Flagpole & Gate plaza
-      [-7, 6.0, 24],  // Dome
-      [11, 6.0, 26],  // Auditorium & Bldg 2
-      [-43, 6.0, 18], // Building 1 & Cafe/Infirmary
-      [-30, 5.5, -18], // Temple & Bldg 3
-      [55, 5.5, 32],  // South Dorms & Flats
+      [-22, 5.5, 34],  // Gate & Flagpole plaza
+      [-7, 6.2, 24],   // Dome
+      [11, 6.2, 26],   // Auditorium & Bldg 2
+      [-9, 5.5, 4],    // Cafeteria
+      [-43, 6.2, 18],  // Building 1 & Cafe/Infirmary
+      [-32, 5.8, -20], // Temple & Bldg 3
+      [-24, 5.5, -36], // North Dorms
+      [56, 5.5, 31],   // South Dorms, Flats & Home Ec
     ];
     for (const [x, y, z] of lightSpots) {
-      const pl = new THREE.PointLight(0xffbe5c, 0, 38, 1.5);
+      const pl = new THREE.PointLight(0xffbe5c, 0, 38, 1.45);
       pl.position.set(x, y, z);
       this.scene.add(pl);
       this.nightLights.push(pl);
+    }
+
+    // Highway streetlamp PointLights (stay lit at night even if building lights are switched off)
+    const highwayLightSpots: [number, number, number][] = [
+      [-42, 5.2, 42],
+      [6, 5.2, 42],
+      [54, 5.2, 42],
+    ];
+    for (const [x, y, z] of highwayLightSpots) {
+      const pl = new THREE.PointLight(0xffcb77, 0, 32, 1.5);
+      pl.position.set(x, y, z);
+      this.scene.add(pl);
+      this.streetLights.push(pl);
     }
   }
 
@@ -841,6 +860,10 @@ export class SchoolMapEngine {
 
   public setTimeOfDay(hour: number) {
     this.targetHour = THREE.MathUtils.clamp(hour, 5, 23);
+  }
+
+  public setBuildingLightsEnabled(enabled: boolean) {
+    this.buildingLightsEnabled = enabled;
   }
 
   public focusLandmark(id: string | null) {
@@ -893,8 +916,11 @@ export class SchoolMapEngine {
     (this.scene.background as THREE.Color).copy(_skyColor);
     if (this.scene.fog instanceof THREE.FogExp2) {
       this.scene.fog.color.copy(_skyColor);
-      this.scene.fog.density = THREE.MathUtils.lerp(0.0024, 0.0038, isNightFactor);
+      this.scene.fog.density = THREE.MathUtils.lerp(0.0024, 0.0046, isNightFactor);
     }
+
+    // Scale PBR environment map intensity so surrounding terrain & grounds truly darken at night
+    this.scene.environmentIntensity = THREE.MathUtils.lerp(0.92, 0.04, isNightFactor);
 
     // Sun position arc across East -> Overhead -> West
     const sunAngle = (dayPhase - 0.5) * Math.PI * 0.85;
@@ -903,44 +929,54 @@ export class SchoolMapEngine {
     const sunZ = Math.sin(sunAngle) * 110;
     this.sunLight.position.set(sunX, sunY, -sunZ);
 
-    if (isNightFactor > 0.6) {
+    if (isNightFactor > 0.65) {
       _sunColor.copy(_sunNight);
-      this.sunLight.intensity = 0.52;
+      this.sunLight.intensity = THREE.MathUtils.lerp(0.28, 0.14, (isNightFactor - 0.65) / 0.35);
       this.sunLight.position.set(-40, 75, -50);
     } else {
       const warmMix = THREE.MathUtils.clamp(1 - sunElev * 1.4, 0, 1);
       _sunColor.copy(_sunDay).lerp(_sunWarm, warmMix);
-      this.sunLight.color.copy(_sunColor);
-      this.sunLight.intensity = THREE.MathUtils.lerp(0.65, 1.9, Math.max(0.15, sunElev)) * (1 - isNightFactor * 0.7);
+      this.sunLight.intensity = THREE.MathUtils.lerp(0.55, 1.9, Math.max(0.15, sunElev)) * (1 - isNightFactor * 0.82);
     }
     this.sunLight.color.copy(_sunColor);
+
+    // Dim cool rim fill at night so outer grounds stay dark
+    this.rimLight.intensity = THREE.MathUtils.lerp(0.32, 0.03, isNightFactor);
 
     // Hemisphere sky/ground fill
     this.hemiLight.color.copy(_hemiSkyDay).lerp(_hemiSkyNight, isNightFactor);
     this.hemiLight.groundColor.copy(_hemiGroundDay).lerp(_hemiGroundNight, isNightFactor);
-    this.hemiLight.intensity = THREE.MathUtils.lerp(0.75, 0.36, isNightFactor);
+    this.hemiLight.intensity = THREE.MathUtils.lerp(0.75, 0.11, isNightFactor);
 
     // Sun orb & Moon orb
     this.sunOrbMesh.visible = isNightFactor < 0.85;
     this.sunOrbMesh.position.set(sunX * 1.4, sunY * 1.4 - 10, -sunZ * 1.4);
     this.moonMesh.visible = isNightFactor > 0.25;
     this.moonMesh.position.set(-65, 95, -95);
-    this.starMaterial.opacity = THREE.MathUtils.smoothstep(isNightFactor, 0.35, 0.95) * 0.9;
+    this.starMaterial.opacity = THREE.MathUtils.smoothstep(isNightFactor, 0.35, 0.95) * 0.95;
 
-    // Building windows, streetlamp bulbs, light cones & point lights glow at night!
+    // Streetlamps turn on automatically at dusk/night
     const nightLightsOn = THREE.MathUtils.smoothstep(isNightFactor, 0.2, 0.85);
-    this.mats.windowLit.emissiveIntensity = nightLightsOn * 1.9;
-    this.mats.lampBulb.emissiveIntensity = 0.08 + nightLightsOn * 2.5;
-    this.mats.lampGlowCone.opacity = nightLightsOn * 0.16;
-    this.mats.schoolSignMat.emissiveIntensity = 0.08 + nightLightsOn * 0.55;
-    this.mats.redCross.emissiveIntensity = 0.15 + nightLightsOn * 0.8;
+    this.mats.lampBulb.emissiveIntensity = 0.08 + nightLightsOn * 2.8;
+    this.mats.lampGlowCone.opacity = nightLightsOn * 0.22;
+    for (let i = 0; i < this.streetLights.length; i++) {
+      this.streetLights[i].intensity = nightLightsOn * 18;
+    }
 
-    const pointStrength = nightLightsOn * 28;
+    // Building lights (windows, porch sconces, halos & point lights) can be toggled ON/OFF
+    const buildingStrength = nightLightsOn * this.buildingLightBlend;
+    this.mats.windowLit.emissiveIntensity = buildingStrength * 2.5;
+    this.mats.buildingLampBulb.emissiveIntensity = buildingStrength * 2.8;
+    this.mats.buildingLightHalo.opacity = buildingStrength * 0.22;
+    this.mats.schoolSignMat.emissiveIntensity = 0.08 + buildingStrength * 0.7;
+    this.mats.redCross.emissiveIntensity = 0.15 + buildingStrength * 0.9;
+
+    const pointStrength = buildingStrength * 34;
     for (let i = 0; i < this.nightLights.length; i++) {
       this.nightLights[i].intensity = pointStrength;
     }
 
-    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.06, 0.95, isNightFactor);
+    this.renderer.toneMappingExposure = THREE.MathUtils.lerp(1.06, 0.88, isNightFactor);
   }
 
   private onPointerDown(e: PointerEvent) {
@@ -982,9 +1018,18 @@ export class SchoolMapEngine {
   }
 
   private updateDynamicScene(delta: number, elapsed: number) {
-    // Smooth time-of-day transition
-    if (Math.abs(this.currentHour - this.targetHour) > 0.005) {
-      this.currentHour = THREE.MathUtils.damp(this.currentHour, this.targetHour, 7.5, delta);
+    // Smooth time-of-day and building-lights transitions
+    const targetLightBlend = this.buildingLightsEnabled ? 1.0 : 0.0;
+    const hourChanging = Math.abs(this.currentHour - this.targetHour) > 0.005;
+    const lightChanging = Math.abs(this.buildingLightBlend - targetLightBlend) > 0.005;
+
+    if (hourChanging || lightChanging) {
+      if (hourChanging) {
+        this.currentHour = THREE.MathUtils.damp(this.currentHour, this.targetHour, 7.5, delta);
+      }
+      if (lightChanging) {
+        this.buildingLightBlend = THREE.MathUtils.damp(this.buildingLightBlend, targetLightBlend, 10.0, delta);
+      }
       this.applyAtmosphere(this.currentHour);
     }
 

@@ -6,6 +6,8 @@ import {
   Eye,
   EyeOff,
   Home,
+  Lightbulb,
+  LightbulbOff,
   MapPin,
   Moon,
   PanelLeftClose,
@@ -58,6 +60,7 @@ export default function App() {
   const [activeZone, setActiveZone] = useState<ZoneId>('all');
   const [hour, setHour] = useState<number>(10.5);
   const [showLabels, setShowLabels] = useState<boolean>(true);
+  const [buildingLightsOn, setBuildingLightsOn] = useState<boolean>(true);
   const [leftMenuOpen, setLeftMenuOpen] = useState<boolean>(true);
   const [rightPanelOpen, setRightPanelOpen] = useState<boolean>(true);
   const [contextLost, setContextLost] = useState<boolean>(false);
@@ -143,6 +146,14 @@ export default function App() {
   const handleHourChange = useCallback((nextHour: number) => {
     setHour(nextHour);
     engineRef.current?.setTimeOfDay(nextHour);
+  }, []);
+
+  const handleToggleBuildingLights = useCallback(() => {
+    setBuildingLightsOn((prev) => {
+      const next = !prev;
+      engineRef.current?.setBuildingLightsEnabled(next);
+      return next;
+    });
   }, []);
 
   const stepLandmark = useCallback(
@@ -451,6 +462,48 @@ export default function App() {
                 );
               })}
             </div>
+
+            {/* Building Lights Night Toggle */}
+            <div className={`mt-3 border-t pt-3 ${dividerClass}`}>
+              <div className="flex items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="font-display text-xs font-semibold">ไฟตามอาคาร</div>
+                  <div className={`text-[11px] ${mutedTextClass}`}>
+                    {isNight
+                      ? buildingLightsOn
+                        ? 'กำลังเปิดไฟอาคาร'
+                        : 'ปิดไฟอาคารอยู่'
+                      : buildingLightsOn
+                        ? 'เปิดอัตโนมัติตอนกลางคืน'
+                        : 'ปิดไว้ช่วงกลางคืน'}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleToggleBuildingLights}
+                  aria-pressed={buildingLightsOn}
+                  className={`flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors cursor-pointer ${
+                    buildingLightsOn
+                      ? 'bg-amber-500 text-white hover:bg-amber-600'
+                      : isNight
+                        ? 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+                        : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+                  }`}
+                >
+                  {buildingLightsOn ? (
+                    <>
+                      <Lightbulb className="h-3.5 w-3.5" />
+                      <span>เปิด</span>
+                    </>
+                  ) : (
+                    <>
+                      <LightbulbOff className="h-3.5 w-3.5" />
+                      <span>ปิด</span>
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
           </div>
         ) : (
           <button
@@ -467,21 +520,18 @@ export default function App() {
           </button>
         )}
 
-        {/* Compass Card */}
+        {/* Compact Compass Dial */}
         <div
-          className={`pointer-events-auto flex items-center gap-3 rounded-xl border px-3.5 py-2.5 transition-colors duration-200 ${surfaceClass}`}
+          className={`pointer-events-auto flex h-12 w-12 items-center justify-center rounded-xl border transition-colors duration-200 ${surfaceClass}`}
+          title="เข็มทิศ"
         >
-          <div className="relative flex h-10 w-10 items-center justify-center rounded-full border border-slate-300/60">
+          <div className="relative flex h-9 w-9 items-center justify-center rounded-full border border-slate-300/60">
             <div ref={compassRef} className="flex h-full w-full items-center justify-center">
-              <Compass className="h-6 w-6 text-rose-500" />
+              <Compass className="h-5 w-5 text-rose-500" />
             </div>
             <span className="absolute -top-1.5 rounded bg-rose-600 px-1 text-[9px] font-bold text-white">
               N
             </span>
-          </div>
-          <div className="text-[11px] leading-tight">
-            <div className="font-display font-semibold">ทิศรอบโรงเรียน</div>
-            <div className={mutedTextClass}>ด้านหน้า (ตะวันตก): ถนนกรมทางหลวง</div>
           </div>
         </div>
       </aside>

@@ -27,6 +27,8 @@ export interface CampusMaterials {
   lampBulb: THREE.MeshStandardMaterial;
   lampPole: THREE.MeshStandardMaterial;
   lampGlowCone: THREE.MeshBasicMaterial;
+  buildingLampBulb: THREE.MeshStandardMaterial;
+  buildingLightHalo: THREE.MeshBasicMaterial;
   redCross: THREE.MeshStandardMaterial;
   flagMat: THREE.MeshStandardMaterial;
   schoolSignMat: THREE.MeshStandardMaterial;
@@ -213,6 +215,26 @@ export function createCampusMaterials(maxAnisotropy: number): CampusMaterials {
     }),
   );
 
+  const buildingLampBulb = track(
+    new THREE.MeshStandardMaterial({
+      color: 0xfff7d6,
+      emissive: 0xffc65c,
+      emissiveIntensity: 0.0,
+      roughness: 0.2,
+      metalness: 0.1,
+    }),
+  );
+
+  const buildingLightHalo = track(
+    new THREE.MeshBasicMaterial({
+      color: 0xffd88a,
+      transparent: true,
+      opacity: 0.0,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
+  );
+
   return {
     grassMain: track(new THREE.MeshStandardMaterial({ color: 0x76c455, roughness: 0.92, metalness: 0.0 })),
     grassLight: track(new THREE.MeshStandardMaterial({ color: 0x90d665, roughness: 0.9, metalness: 0.0 })),
@@ -259,6 +281,8 @@ export function createCampusMaterials(maxAnisotropy: number): CampusMaterials {
     lampBulb,
     lampPole: track(new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.35, metalness: 0.75 })),
     lampGlowCone,
+    buildingLampBulb,
+    buildingLightHalo,
     redCross: track(
       new THREE.MeshStandardMaterial({
         color: 0xef4444,

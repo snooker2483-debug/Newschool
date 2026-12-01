@@ -124,13 +124,23 @@ export function createMainSchoolBuilding(
     }
   }
 
-  // Central entrance portico & stairs
+  // Central entrance portico & stairs + porch sconce lights
   const portico = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.0, 1.4), mats.wallWhite);
   portico.position.set(0, 1.9, depth / 2 + 0.6);
   group.add(portico);
   const porticoRoof = makeGableRoof(3.6, 1.2, 1.6, roofMat);
   porticoRoof.position.set(0, 3.4, depth / 2 + 0.6);
   group.add(porticoRoof);
+
+  // Corridor & portico warm bulbs
+  for (let i = -1; i <= 1; i++) {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), mats.buildingLampBulb);
+    bulb.position.set(i * (length * 0.32), 2.75, depth / 2 + 0.25);
+    group.add(bulb);
+    const halo = new THREE.Mesh(new THREE.ConeGeometry(1.4, 2.5, 8, 1, true), mats.buildingLightHalo);
+    halo.position.set(i * (length * 0.32), 1.45, depth / 2 + 0.25);
+    group.add(halo);
+  }
 
   // Main pitched roof
   const roof = makeHipRoof(length + 0.9, 2.8, depth + 1.1, roofMat);
@@ -195,11 +205,14 @@ export function createDomeHall(mats: CampusMaterials, landmarkId: string): THREE
     group.add(arch);
   }
 
-  // Night floodlight panels inside dome ceiling
+  // Night floodlight panels & warm down-wash inside dome ceiling
   for (const z of [-4, 0, 4]) {
-    const lightBar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 0.5), mats.windowLit);
+    const lightBar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 0.5), mats.buildingLampBulb);
     lightBar.position.set(0, 7.6, z);
     group.add(lightBar);
+    const cone = new THREE.Mesh(new THREE.ConeGeometry(3.6, 6.2, 10, 1, true), mats.buildingLightHalo);
+    cone.position.set(0, 4.4, z);
+    group.add(cone);
   }
 
   // Side covered annex wing (matches reference map "โดมอเนกประสงค์" right side extension)
@@ -248,6 +261,16 @@ export function createAuditorium(mats: CampusMaterials, landmarkId: string): THR
   const door = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.8, 0.2), mats.woodWarm);
   door.position.set(0, 1.9, d / 2 + 0.05);
   group.add(door);
+
+  // Auditorium portico facade lights
+  for (const lx of [-2.4, 0, 2.4]) {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), mats.buildingLampBulb);
+    bulb.position.set(lx, 4.35, d / 2 + 1.6);
+    group.add(bulb);
+    const halo = new THREE.Mesh(new THREE.ConeGeometry(1.5, 3.2, 8, 1, true), mats.buildingLightHalo);
+    halo.position.set(lx, 2.7, d / 2 + 1.6);
+    group.add(halo);
+  }
 
   // Tall glowing windows along sides and front
   for (const x of [-4.8, -3.4, 3.4, 4.8]) {
@@ -319,6 +342,18 @@ export function createCafeteria(mats: CampusMaterials, landmarkId: string): THRE
     }
   }
 
+  // Hanging warm pendant lamps in cafeteria dining hall
+  for (const z of [0.2, 3.4]) {
+    for (const x of [-2.2, 2.2]) {
+      const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.2, 8, 8), mats.buildingLampBulb);
+      bulb.position.set(x, 3.65, z);
+      group.add(bulb);
+      const halo = new THREE.Mesh(new THREE.ConeGeometry(1.8, 3.1, 8, 1, true), mats.buildingLightHalo);
+      halo.position.set(x, 2.05, z);
+      group.add(halo);
+    }
+  }
+
   // Green roof + clerestory vent ridge
   const roof = makeGableRoof(w + 0.8, 2.6, d + 0.6, mats.roofGreen);
   roof.position.y = 3.95;
@@ -356,11 +391,16 @@ export function createCafe(mats: CampusMaterials, landmarkId: string): THREE.Gro
   glass.position.set(-0.6, 1.6, 1.22);
   group.add(glass);
 
-  // Cute striped awning
+  // Cute striped awning & warm cafe string lights
   const awning = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.18, 1.4), mats.roofOrange);
   awning.position.set(-0.6, 2.6, 1.75);
   awning.rotation.x = 0.35;
   group.add(awning);
+  for (const lx of [-1.9, -0.6, 0.7]) {
+    const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.13, 6, 6), mats.buildingLampBulb);
+    bulb.position.set(lx, 2.25, 2.2);
+    group.add(bulb);
+  }
 
   // Pitched roof + giant cute coffee cup sign on top!
   const roof = makeGableRoof(4.6, 1.6, 3.8, mats.roofOrange);
@@ -412,6 +452,9 @@ export function createInfirmary(mats: CampusMaterials, landmarkId: string): THRE
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.2, 2.1, 0.16), mats.roofBlue);
   door.position.set(0, 1.4, 2.32);
   group.add(door);
+  const porchLight = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), mats.buildingLampBulb);
+  porchLight.position.set(0, 2.65, 2.42);
+  group.add(porchLight);
 
   // Roof + Red Cross medical emblem
   const roof = makeHipRoof(7.4, 1.8, 5.0, mats.roofOrange);
@@ -466,10 +509,13 @@ export function createSimpleBuilding(
     group.add(winB);
   }
 
-  // Porch overhang & door
+  // Porch overhang, door & entrance sconce bulb
   const door = new THREE.Mesh(new THREE.BoxGeometry(1.0, 1.8, 0.15), mats.woodWarm);
   door.position.set(0, 1.2, d / 2 + 0.04);
   group.add(door);
+  const sconce = new THREE.Mesh(new THREE.SphereGeometry(0.15, 6, 6), mats.buildingLampBulb);
+  sconce.position.set(0, 2.3, d / 2 + 0.16);
+  group.add(sconce);
 
   if (hipRoof) {
     const roof = makeHipRoof(w + 0.6, 1.9, d + 0.6, roofMat);
@@ -645,7 +691,7 @@ export function createEntranceGate(mats: CampusMaterials, landmarkId: string): T
   boothRoof.position.set(-4.6, 2.6, -0.5);
   group.add(boothRoof);
 
-  // Gate pillars
+  // Gate pillars & gate lanterns
   for (const x of [-3.1, 3.1]) {
     const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.95, 4.4, 0.95), mats.wallWhite);
     pillar.position.set(x, 2.2, 0);
@@ -654,6 +700,9 @@ export function createEntranceGate(mats: CampusMaterials, landmarkId: string): T
     cap.rotation.y = Math.PI / 4;
     cap.position.set(x, 4.8, 0);
     group.add(cap);
+    const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), mats.buildingLampBulb);
+    lantern.position.set(x, 5.35, 0);
+    group.add(lantern);
   }
 
   // Overhead school signboard ("โรงเรียนสุพรรณบุรีปัญญานุกูล จังหวัดสุพรรณบุรี")
